@@ -43,15 +43,15 @@ async function init() {
 }
 
 async function getAllTodos() {
-  const rows = await all('SELECT id, title, completed, created_at FROM todos ORDER BY created_at DESC')
-  return rows.map(r => ({ ...r, completed: Boolean(r.completed) }))
+  const rows = await all('SELECT id, title, completed, created_at, scheduled_date FROM todos ORDER BY created_at DESC')
+  return rows.map(r => ({ id: r.id, text: r.title, completed: Boolean(r.completed), created_at: r.created_at, scheduled_date: r.scheduled_date }))
 }
 
-async function createTodo(title) {
+async function createTodo(title, scheduled_date = null) {
   const id = Date.now().toString()
   const created_at = new Date().toISOString()
-  await run('INSERT INTO todos (id, title, completed, created_at) VALUES (?, ?, 0, ?)', [id, title, created_at])
-  return { id, title, completed: false, created_at }
+  await run('INSERT INTO todos (id, title, completed, created_at, scheduled_date) VALUES (?, ?, 0, ?, ?)', [id, title, created_at, scheduled_date])
+  return { id, text: title, completed: false, created_at, scheduled_date }
 }
 
 async function updateTodo(id, fields = {}) {
@@ -59,13 +59,14 @@ async function updateTodo(id, fields = {}) {
   const params = []
   if (fields.title !== undefined) { sets.push('title = ?'); params.push(fields.title) }
   if (fields.completed !== undefined) { sets.push('completed = ?'); params.push(fields.completed ? 1 : 0) }
+  if (fields.scheduled_date !== undefined) { sets.push('scheduled_date = ?'); params.push(fields.scheduled_date) }
   if (sets.length === 0) throw new Error('No fields to update')
   params.push(id)
   await run(`UPDATE todos SET ${sets.join(', ')} WHERE id = ?`, params)
-  const rows = await all('SELECT id, title, completed, created_at FROM todos WHERE id = ?', [id])
+  const rows = await all('SELECT id, title, completed, created_at, scheduled_date FROM todos WHERE id = ?', [id])
   if (rows.length === 0) return null
   const r = rows[0]
-  return { ...r, completed: Boolean(r.completed) }
+  return { id: r.id, text: r.title, completed: Boolean(r.completed), created_at: r.created_at, scheduled_date: r.scheduled_date }
 }
 
 async function deleteTodo(id) {
